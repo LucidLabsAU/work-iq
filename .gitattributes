@@ -1,0 +1,16 @@
+# Normalise all text to LF in the repo and on checkout — Windows clones with the
+# default core.autocrlf=true would otherwise check files out as CRLF and fail
+# formatters and linters (Prettier, shellcheck) on every file
+* text=auto eol=lf
+
+# Batch files still need CRLF — cmd.exe mishandles LF-only labels and goto
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Shell scripts must always use LF — CRLF breaks bash and shellcheck on Linux/macOS
+*.sh text eol=lf
+
+# Upstream Microsoft 365 Agents Toolkit skill tree, copied verbatim by
+# scripts/sync-atk-skill.ps1 — keep it byte-for-byte as upstream ships it so a
+# re-sync does not churn line endings
+plugins/microsoft-365-agents-toolkit/** -text
