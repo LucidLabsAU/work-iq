@@ -1,8 +1,8 @@
 {
-  "last_sync": "2026-12-07",
+  "last_sync": "2026-12-14",
   "source_repo": "OfficeDev/microsoft-365-agents-toolkit",
   "source_ref": "dev",
-  "source_commit": "bcf278558b0c3e9c27ae17dedc0cea2978550f9f",
+  "source_commit": "c34ea7a47fb154c4aa7223d7407904a531ce4120",
   "source_prefix": "packages/vscode-extension/skills/microsoft-365-agents-toolkit",
   "target_skill": "teams-app-developer",
   "manually_maintained": [
