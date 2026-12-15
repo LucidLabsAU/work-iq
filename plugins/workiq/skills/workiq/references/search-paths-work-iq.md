@@ -1,55 +1,80 @@
 # search_paths
 
-Discover available WorkIQ API paths by regex. Use as the first step before entity tools when the path is unknown.
+Discover entity paths and supported operations when the route is unknown or the
+user explicitly requests path discovery. Only recipes documented in these references skip discovery,
+including their Graph-shaped URLs. A familiar Graph URL alone is not a documented recipe.
+This tool does not discover MCP tool names; use the connected catalog.
 
-## Parameters
+## Live argument contract
 
-| Parameter | Type | Required | Description |
-|-----------|------|----------|-------------|
-| `filter` | string | Yes | Regex pattern (e.g., `messages`, `.*calendar.*`). Empty or missing filter is rejected by the current server — pass `.*` to enumerate everything. |
+The connected catalog inspected for this guidance exposes required `query`
+(string): either a natural-language resource/action description or a bare path
+prefix (for example `/sharepoint/`). Never combine a path prefix with words or
+operation names (for example `/sharepoint/ get_site_key lists`); such queries
+return no results.
+Older catalogs may expose a regex `filter` instead. Inspect the actual advertised
+schema and send only its accepted fields; do not translate examples into guessed
+arguments or try both interfaces after rejection.
 
-> **⚠️ One catalog only.** `search_paths` enumerates the single WorkIQ path catalog (Microsoft Graph paths). There is no `backend` / `source` / `provider` parameter — do not pass one, do not fabricate one from general knowledge. If the user asks about SharePoint REST, Dataverse, or any other API surface, say WorkIQ surfaces Graph paths through `search_paths` and report that the other surface is not available here.
+There is no basis for inventing `backend`, `source`, or `provider` selectors.
+Nor does path discovery imply that the entire catalog is Graph-only: retain
+exact returned resource families and their domain contracts.
 
 ## Workflow
 
-1. `search_paths` with a broad filter to find candidate paths
-2. `get_schema` on the chosen path
-3. `fetch` or the appropriate write tool (`create_entity` / `update_entity` / `delete_entity` / `do_action` / `call_function`)
+1. Make one focused discovery call that names the user's domain and the
+   families they need (for example "Teams chat and channel messages", not
+   "messages", which also matches mail). For a path inventory question, that one
+   call is the whole discovery step: answer from its result and any saved capped
+   output, and mark any requested family it did not return as unconfirmed. Never
+   add paths the results did not return. If the call returns no paths, retry
+   once with the bare prefix (for example `/sharepoint/`) or a plain-English
+   description, then answer. Treat an empty result as a query problem, not proof
+   that the capability is missing.
+2. Inspect [get_schema](get-schema-work-iq.md) on the selected returned path when
+   the operation's body or query shape is unfamiliar.
+3. If the user also requested execution, resolve identities, prepare the action,
+   obtain required confirmation for mutations, and execute once. Discovery alone
+   is not execution, but discovering a path never grants authorization.
 
-If the user asks to discover paths AND read or mutate, continue to the mutation tool after picking the path — discovery alone is incomplete.
+Use [recovery](troubleshooting.md) for failures. Explicit denial stops; no route,
+agent, or tool substitution. An empty result means no matching path was confirmed
+in that search, not that the entire service lacks the capability.
 
-Never answer API/path questions from general Graph knowledge, local SQL, filesystem search, or built-in tools. Summarize paths from `search_paths`; if none matched, say WorkIQ did not confirm one.
+When asked to list, discover or show available paths or endpoints, count the
+returned paths (N) and output a table with exactly N rows: one row per returned
+path, showing its exact path and its supported operations. Every returned path
+must appear as its own row, even when there are many. Do not group paths into
+families or categories, show only examples, use "etc." or "and more", or
+summarize any path in prose instead of a row. State "N paths returned" above
+the table. Inspect an available saved capped result
+before claiming coverage; if the response is truncated, qualify completeness.
+Do not invent paths absent from the result.
 
-## Examples
+## Examples for the `query` catalog
 
-### Find all message-related paths
 ```json
-{ "filter": "messages" }
+{"query":"recent email messages and supported reply actions"}
 ```
 
-When the user asks what paths are available, enumerate every confirmed path
-family and operation returned by that `search_paths` call rather than selecting
-only the most common examples. Group related results for readability, such as
-chat messages, channel messages, replies, actions, retained or pinned
-messages, by-ID routes, and hosted content. Do not invent paths absent from the
-result, but do not omit less common confirmed variants.
-
-### Find calendar paths
 ```json
-{ "filter": ".*calendar.*" }
+{"query":"/me/people"}
 ```
 
-### Enumerate every path
 ```json
-{ "filter": ".*" }
+{"query":"Planner plans and tasks"}
 ```
 
-### Find Planner paths
 ```json
-{ "filter": "planner" }
+{"query":"Teams chat and channel messages"}
 ```
 
-### Find OneDrive/files paths
-```json
-{ "filter": "drive" }
-```
+## Copilot Connectors
+
+Connector operations always need discovery; they have no documented known paths.
+Search for the task-relevant system and operation, such as "search Salesforce
+opportunities" or "ServiceNow incident update". Select the returned path whose
+description and operations match, then always inspect [get_schema](get-schema-work-iq.md):
+`fetch` for `call_function` reads or `action` for `do_action` writes.
+Discovery does not replace semantic retrieval. Read [Connectors](connectors-work-iq.md)
+before Connector calls; do not sweep unknown systems to guess a source.

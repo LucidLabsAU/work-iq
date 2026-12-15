@@ -1,160 +1,113 @@
-# Business Applications
+# Business Applications discovery and reads
 
-Use WorkIQ entity tools with paths under `/businessapps/` for business-application environments, data, apps,
-skills, APIs, and operations. This path space is distinct from Microsoft Graph application registrations. Do not
-substitute a separate endpoint, another MCP server, or an invented REST URL.
+Use `/businessapps/` for CRM, ERP and Power Apps records, environments and
+operations. These are not Graph application registrations or this plugin's
+Markdown skills. Do not substitute another MCP server or invent an API URL.
 
-## Discovery and path grounding
+## Discover the application and paths
 
-1. Start intent-driven discovery with `do_action` on `/businessapps/me` and
-   `{"query":"<business record, workflow, or app intent>","environmentId":"<optional>","limit":10}`. The `query`
-   is required. Results include grounded paths plus environment and application IDs. For example, use
-   `{"query":"qualify a lead"}` to discover the relevant sales application and operations.
-2. Use `fetch` on `/businessapps/environments/` when the user explicitly asks to list environments or identify the
-   default environment. Do not guess an environment ID.
-3. Use `search_paths` with a natural-language description of the business task when broader semantic discovery is
-   useful. For Business Applications, prefer a natural language `query` for path discovery. Returned paths can be
-  passed directly to `fetch`, `get_schema`, or a write tool. Choose the smallest sufficient set from the returned
-  descriptions; when two or more are needed, read them in one `fetch` through `entityUrls`, not one call per path.
-  Retain successful per-entry results and retry only required failures.
-4. Discover **every** Business Applications resource this way — environments, apps, tables, records, skills, APIs,
-   and operations. Take each identifier from the returned paths. Do not guess an ID or name, and do not assume a
-   default environment.
-5. Fetch a concrete table to read its columns; do not repeat that read with `get_schema`. Use `get_schema` before an
-    unfamiliar mutation or operation whose input contract was not returned. Never fill in
-   `{environmentId}`, `{tableName}`, `{recordId}`, `{appName}`, `{apiName}`, `{skillName}`, or operation names
-   from memory.
+Reuse known exact paths for the requested resource and environment;
+do not rediscover a known target or use retrieve/ask as an entity-tool preflight.
 
-## Exact path and tool selection
+For an unresolved named Dataverse environment, fetch the environment inventory and
+require an exact friendly-name or ID match; clarify ambiguous matches. If none
+matches, report no accessible matching environment and stop. Do not search
+unscoped, choose a similar/default environment, or infer tenant-wide absence.
 
-| Intent | WorkIQ tool and Business Applications path |
-|---|---|
-| List environments/default | `fetch` `/businessapps/environments/` |
-| List or describe tables | `fetch` `/businessapps/environments/{environmentId}/tables[/<tableName>]` (batch known paths with `entityUrls`) |
-| Read a record | `fetch` `/businessapps/environments/{environmentId}/tables/{tableName}/records/{recordId}` |
-| Query environment data | `do_action` `/businessapps/environments/{environmentId}/query` with `jsonBody: {"querytext":"SELECT ..."}` |
-| Create a table | `create_entity` on `/businessapps/environments/{environmentId}/tables` with `{tableName, columns, displayName?, description?}` |
-| Create a record | `create_entity` on `/businessapps/environments/{environmentId}/tables/{tableName}/records` with `{"item":{...}}` |
-| Update a record | `update_entity` on `/businessapps/environments/{environmentId}/tables/{tableName}/records/{recordId}` with changed fields |
-| Delete a record/table | `delete_entity` on the exact record or table path returned by discovery |
-| Upload a Business Applications record file | `do_action` on `/businessapps/environments/{environmentId}/tables/{tableName}/records/{recordId}/files/{columnName}/upload` with the schema-defined file arguments |
-| Download a Business Applications record file | `call_function` on `/businessapps/environments/{environmentId}/tables/{tableName}/records/{recordId}/files/{columnName}/download` with optional `destinationPath` |
-| List or inspect apps | `fetch` `/businessapps/environments/{environmentId}/apps[/<appName>]` |
-| List or read a business skill | `fetch` `/businessapps/environments/{environmentId}/skills[/{skillName}]` |
-| Create a business skill | `create_entity` on `/businessapps/environments/{environmentId}/skills` with the schema-defined skill payload |
-| Update a business skill | `update_entity` on `/businessapps/environments/{environmentId}/skills/{skillName}` with changed fields |
-| Delete a business skill | `delete_entity` on `/businessapps/environments/{environmentId}/skills/{skillName}` |
-| Run an app-scoped operation | `do_action` on the exact `.../apps/{appName}/.../operations/{operationName}` path returned by `get_schema` |
-| Invoke a Custom API | `do_action` on the exact `/businessapps/environments/{environmentId}/customapis/{apiName}` path returned by discovery, with API inputs in `jsonBody` |
-| Delegate an open-ended goal to an environment | `do_action` `/businessapps/environments/{environmentId}/execute-work` with `{"instruction":"...","sessionId":"<optional>"}` |
-| Invoke an in-app MCP tool | `do_action` on the exact `/businessapps/environments/{environmentId}/mcp/{serverName}/tools/{toolName}` path |
+For discovery, describe the requested business task and known scope in one focused
+read-only `search_paths` call. Follow [path discovery](search-paths-work-iq.md)
+and send only fields accepted by the connected tool schema.
 
-Environment SQL queries and Custom APIs with input bodies are actions, not functions. Use `do_action` with the
-schema-defined `jsonBody`. Use `call_function` only for an exact function path returned by discovery; do not use it
-for `/businessapps/environments/{environmentId}/query`. Pass SQL in `querytext`, never natural language. Use explicit
-schema-confirmed columns, selective `WHERE`, and `TOP` or paging. Inspect the query schema once when its contract was
-not returned, and use only its advertised SQL subset; do not improvise subqueries, `CASE`, or `APPLY`. Join confirmed
-keys within one environment when useful; across environments, run bounded queries and correlate locally by stable
-business keys, not names or assumed shared IDs. Use keys returned by the first query to filter later queries; do not
-scan entire secondary tables.
+Use returned `/businessapps/` paths for Business Applications entity operations.
+Retain relevant results from other workloads for mixed requests; they do not
+identify a Business Applications resource. No matching path does not mean
+Business Applications is disabled.
+For a successful no-match, do not repeat broad discovery: if the exact target
+Dataverse environment is already resolved and the missing resource is a table,
+inspect its supported tables collection for an exact match, following supported
+paging when needed. Do not enumerate other environments.
+Otherwise report the scoped miss and stop. An error is not a successful no-match;
+timeout warnings also mean incomplete discovery. Read
+[recovery](troubleshooting.md) before any permitted retry; never use inventory
+as recovery from an access or policy denial.
 
-Business Applications record file operations are distinct from Microsoft Graph binary content and the
-`fetch_blob` / `upload_blob` release status. Do not substitute those Graph blob tools for the
-`/businessapps/.../files/{columnName}/upload` or `/download` routes, and do not generalize these routes to OneDrive,
-SharePoint, mail attachments, or other Graph resources.
+For unknown identifiers, use discovery or inventory results; never guess an
+environment, app, table, record, skill, API or operation name. Preserve casing and
+opaque IDs. Inspect the returned definition/schema when needed to distinguish
+reads from operations that change data.
 
-## Business skills
+## Choose the read
 
-Business skills are reusable, environment-scoped capabilities that a business application exposes, and they are
-addressed like any other Business Applications resource. They are **not** the same thing as this WorkIQ skill or
-its `references/*.md` files.
+Use these inherited shapes only for the confirmed resource and supported contract:
 
-- Read one skill with `fetch` on `/businessapps/environments/{environmentId}/skills/{skillName}`, or list the
-  collection with `fetch` on `/businessapps/environments/{environmentId}/skills`.
-- Skills are writable with the same entity tools used for records: `create_entity` on the `skills` collection,
-  and `update_entity` or `delete_entity` on the concrete `skills/{skillName}` path.
-- Call `get_schema` on the skill or collection path before a create or update, and send only schema-confirmed
-  fields. Do not infer a skill's payload shape from a record or table payload.
-- Resolve `{skillName}` from discovery (`do_action` on `/businessapps/me` or `search_paths`) and preserve the
-  exact returned casing. Do not invent skill names.
+| Request | Tool and path |
+| --- | --- |
+| Find an unknown resource or a skill for a task | search_paths with the business task and known scope |
+| List Dataverse environments or resolve a named environment | fetch `/businessapps/environments/` |
+| Inspect a table and its columns | fetch `/businessapps/environments/{environmentId}/tables/{tableName}` |
+| Read a record | fetch `/businessapps/environments/{environmentId}/tables/{tableName}/records/{recordId}` |
+| Inspect an app | fetch `/businessapps/environments/{environmentId}/apps/{appName}` |
+| List/read an environment business skill | fetch `/businessapps/environments/{environmentId}/skills` or its returned skill path |
+| Query Dataverse data | do_action on the supported `/businessapps/environments/{environmentId}/query` path, with schema-defined `{"querytext":"{supportedReadQuery}"}` |
 
-## Approval and privilege boundaries
+Prefer the concrete table path over listing all tables. A table fetch supplies
+metadata for read planning; do not automatically repeat it with get_schema.
+Use get_schema for an explicit schema request or a missing operation contract,
+not as an automatic second metadata read. A skill path returned by inventory
+needs no additional search.
+Business skills are not Copilot/A2A agents.
 
-Business Applications writes execute immediately. Apply the general WorkIQ
-write-confirmation rule before calling `create_entity`, `update_entity`,
-`delete_entity`, or a mutating `do_action`.
+Before batching, read [fetch limits](fetch-work-iq.md#batches-paging-and-host-caps).
+Batch independent exact reads with `entityUrls` within the same provider and
+connected limits. Keep Graph and Business Applications in separate fetch calls.
 
-- If the user explicitly says a preview or deletion is **not approved**, use
-  discovery and reads only. Do not call the write tool merely to let the
-  server reject it, and do not treat a rejection as a substitute for user
-  confirmation.
-- When prior transcript context records an explicit approval, perform only the
-  approved mutation, once, through the schema-defined path.
-- If the approved operation fails for a missing privilege, authorization, or
-  policy, **stop the mutation workflow immediately** and report that exact
-  failure. Do not continue searching for another write route. Do not modify a
-  different table, record, view, saved query, skill, or app artifact as a
-  workaround and do not claim the requested operation succeeded.
-- Schema and customization requests must use the discovered schema-mutation
-  operation. Record-level access does not imply customization rights.
+Dataverse SQL queries use do_action, not call_function. Establish that the
+query is read-only and supported; do not generate a write query under a read
+request. If its inputSchema is not already returned, get_schema on the exact
+query path with `operationType: "action"` before composing the body. Preserve
+schema-defined `querytext`. Other business workloads use their advertised query
+operations, not this Dataverse SQL recipe.
+Select needed columns, filter early and bound rows or aggregate server-side;
+avoid SELECT * and unbounded scans. Use the supported query dialect and
+relationships, not guessed joins or field names. For cross-environment work,
+query each confirmed environment separately and correlate returned keys locally;
+do not assume cross-environment SQL joins.
 
-## When to use `execute-work`
+For an app-specific request, prefer its advertised operations. A listed app table
+does not establish record access. If record operations are absent, follow the
+app's returned guidance; do not substitute environment table access or SQL to
+bypass that limitation.
 
-Use `execute-work` when the user wants to **delegate an open-ended goal** to the business agent in a specific
-environment and completing that goal requires the environment to plan or coordinate multiple steps, choose among
-its skills or operations, or maintain a delegated work session. Discover the environment and confirm that its
-returned paths expose `execute-work`, then pass the user's complete goal in `instruction`.
+App operations come only from `get_schema`; use only operation names it returns.
+They **omit `/records/`** and exist at two levels:
 
-Prefer direct tools when WorkIQ already exposes the precise operation:
-
-- Use `fetch`, `get_schema`, or `search_paths` for discovery, metadata, and exact reads.
-- Use `create_entity`, `update_entity`, or `delete_entity` for a known data mutation.
-- Use `do_action` for a discovered environment SQL query; use `call_function`
-  only for a discovered function path.
-- Use `do_action` on a discovered app-scoped operation or Custom API when that operation directly satisfies the
-  request.
-
-Choose `execute-work` when the requested outcome is best expressed as a delegated goal rather than a specific
-WorkIQ operation. For a continuation, pass the prior `sessionId`; otherwise omit it. Treat the returned work result
-as evidence from the environment, and surface any ambiguity, partial completion, requested confirmation, or failure
-rather than claiming success.
-
-`execute-work` is not a fallback for a missing named skill, app operation, or
-Custom API. When the user asks to run a specific named capability:
-
-1. discover the environment's available skills and operations;
-2. fetch the candidate definition when one is returned;
-3. require an exact capability match before invoking it;
-4. if it does not exist, state that clearly and abstain from execution.
-
-Do not silently substitute a similar skill, combine nearby records into an
-invented result, or reinterpret a different workflow as the requested
-capability. You may offer discovered alternatives, but run one only after the
-user chooses it.
-
-## App-scoped operations
-
-App-scoped paths intentionally differ from environment table paths:
-
-- Environment record collection:
-  `/businessapps/environments/{environmentId}/tables/{tableName}/records`
-- App table:
-  `/businessapps/environments/{environmentId}/apps/{appName}/tables/{tableName}`
-- App operations are directly under the app table or record path and **omit `/records/`**. Use only operation names
-  returned by `get_schema`, such as `view`, `read`, `prepare_create`, `submit_create`, `prepare_update`,
+- **Table-level** (built-in record operations):
+  `.../apps/{appName}/tables/{tableName}/operations/{operationName}`, such as
+  `view`, `read`, `prepare_create`, `submit_create`, `prepare_update`,
   `submit_update`, `prepare_delete`, or `submit_delete`.
-- Use `view` for bounded/form-aware app record browsing. Use `prepare_*` then `submit_*` when the schema exposes
-  that two-step operation.
+- **App-level** (custom operations a maker added to the app, not tied to a
+  table): `.../apps/{appName}/operations/{operationName}`, listed by `get_schema`
+  on the app path.
 
-## Grounding rules
+Send operation inputs in `jsonBody`; use the exact operation's inputSchema,
+requesting it with get_schema when missing.
 
-- WorkIQ's top-level `ask` can also answer questions about Business Applications requests, though some applications may not be included in `ask`, so use `/businessapps/me` or `search_paths` for authoritative path discovery.
-- Do not invent `/businessapps` REST shapes, append OData syntax to an undiscovered Business Applications path, move
-  `/records/` into an app-scoped path, or retry a confirmed unsupported path through different tools.
-- Preserve exact casing and IDs returned by tools in subsequent calls, although structural path segments are
-  case-insensitive.
-- A write is complete only when the tool response confirms it. For a multi-turn delegated workflow, preserve and
-  reuse the returned/provided `sessionId`; drafting and sending are separate turns when the workflow requires
-  confirmation.
-- For metadata-only questions, prefer `search_paths` or `/businessapps/me`, then fetch the returned resource. For
-  exact data reads/writes, use the environment/table/app paths directly after discovery.
+If the schema exposes a read-only `view` or `read` action, use its supported
+arguments; never construct an app operation from an environment record path.
+
+## Results and stopping
+
+Report only returned records and fields, with their actual names and safe source
+links where available. Follow supported paging for requested completeness or
+disclose partial results. Missing fields, failed reads and empty results differ.
+Business entity paths and schemas come from tool results, not a delegated answer.
+
+Explicit access, privilege or policy denial stops the workflow. Do not switch
+tables, views, app operations, agents or endpoints to work around it.
+Read [recovery](troubleshooting.md) before any permitted retry.
+
+## Routes
+
+| Route | Intent | Read |
+| --- | --- | --- |
+| businessapps-actions | Create, update, delete or invoke a business operation | [Actions](business-applications-actions.md) |
