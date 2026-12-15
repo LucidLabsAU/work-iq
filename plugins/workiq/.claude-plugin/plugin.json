@@ -1,6 +1,17 @@
 {
   "name": "workiq",
-  "version": "2.0.2",
-  "description": "full WorkIQ tool surface — agentic queries via ask plus direct reads and writes (create, update, delete, send, download) across emails, meetings, calendar, Planner tasks, documents, Teams, people and contacts, OneDrive, and SharePoint.",
+  "displayName": "Work IQ",
+  "version": "3.7.3",
+  "description": "Bring your Microsoft 365 work context into Claude.",
+  "author": {
+    "name": "Microsoft Corporation"
+  },
+  "icon": "./.claude-plugin/icon.png",
+  "privacyPolicyUrl": "https://www.microsoft.com/en-us/privacy/privacystatement",
+  "supportUrl": "https://support.microsoft.com/en-us/contactus",
+  "repository": "https://github.com/microsoft/work-iq",
+  "homepage": "https://aka.ms/workiqclaudehomepage",
+  "documentationUrl": "https://aka.ms/workiqclaudedocs",
+  "termsOfServiceUrl": "https://www.microsoft.com/licensing/terms/en-US/product/microsoftIQ",
   "skills": "./skills/"
 }

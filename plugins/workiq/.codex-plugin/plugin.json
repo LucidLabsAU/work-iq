@@ -1,6 +1,6 @@
 {
   "name": "workiq",
-  "version": "2.0.2",
-  "description": "full WorkIQ tool surface — agentic queries via ask plus direct reads and writes (create, update, delete, send, download) across emails, meetings, calendar, Planner tasks, documents, Teams, people and contacts, OneDrive, and SharePoint.",
+  "version": "3.7.3",
+  "description": "WorkIQ for Microsoft 365 and connected enterprise systems through Copilot Connectors. Prefer native SharePoint semantic passages and structured text, not unrequested originals. Use source-based retrieve for other evidence; Connector content uses copilot. Use ask only for a requested Copilot or named-agent answer. Exact operations use entity tools; Connector writes require discovered schemas and confirmed do_action. If workiq and workiq-preview are both installed, prefer workiq-preview only if its installed version is higher than workiq's; otherwise prefer workiq.",
   "skills": "./skills/"
 }

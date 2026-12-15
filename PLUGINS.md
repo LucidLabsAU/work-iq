@@ -11,7 +11,7 @@ This page is the central reference for every plugin published in the **Work IQ**
 | Requirement | Details |
 |-------------|---------|
 | **GitHub Copilot CLI** | [Getting started guide](https://docs.github.com/en/copilot/how-tos/copilot-cli) |
-| **Node.js 18+** | [Download from nodejs.org](https://nodejs.org/) — includes NPM and NPX |
+| **Local runtime, when needed** | Hosted `workiq` needs no Node.js. The separate WorkIQ CLI/productivity skills need Node.js 18+; optional WorkIQ Files CLI transfers need Node.js 20+. |
 | **Admin consent** | The WorkIQ MCP server requires tenant admin consent on first use. See the [Tenant Administrator Enablement Guide](./ADMIN-INSTRUCTIONS.md). |
 
 ---
@@ -49,7 +49,6 @@ Once the marketplace is registered, install any plugin with a single command:
 ```bash
 # Install a single plugin
 /plugin install workiq@work-iq
-/plugin install workiq-preview@work-iq
 /plugin install microsoft-365-agents-toolkit@work-iq
 /plugin install workiq-productivity@work-iq
 ```
@@ -66,7 +65,6 @@ copilot plugin list
 
 ```bash
 copilot plugin uninstall workiq
-copilot plugin uninstall workiq-preview
 copilot plugin uninstall microsoft-365-agents-toolkit
 copilot plugin uninstall workiq-productivity
 ```
@@ -77,16 +75,24 @@ copilot plugin uninstall workiq-productivity
 
 | # | Plugin | Skills | Description |
 |---|--------|--------|-------------|
-| 1 | [**workiq**](#workiq) | 1 | Full WorkIQ tool surface — agentic queries plus direct M365 reads and writes |
-| 2 | [**workiq-preview**](#workiq-preview) | 1 | Preview retrieve-first context, intentional delegation, and exact M365 reads and writes |
-| 3 | [**microsoft-365-agents-toolkit**](#microsoft-365-agents-toolkit) | 4 | Toolkit for building M365 Copilot declarative agents |
-| 4 | [**workiq-productivity**](#workiq-productivity) | 10 | Read-only productivity insights across M365 |
+| 1 | [**workiq**](#workiq) | 1 | Stable 3.7.3: native SharePoint reads, Copilot connectors, source-based retrieval, local synthesis, explicit delegation and exact M365 operations |
+| 2 | [**microsoft-365-agents-toolkit**](#microsoft-365-agents-toolkit) | 4 | Toolkit for building M365 Copilot declarative agents |
+| 3 | [**workiq-productivity**](#workiq-productivity) | 10 | Read-only productivity insights across M365 |
+
+The public preview package is retired. Existing users should follow
+[migration from workiq-preview](README.md#migrating-from-workiq-preview)
+before loading stable.
 
 ---
 
 ## workiq
 
-> Full WorkIQ tool surface for GitHub Copilot CLI: agentic semantic queries via `ask` **plus** direct, structured reads and writes against Microsoft 365 — emails, meetings, calendar, documents, Teams messages, OneDrive/SharePoint files, and people.
+> Stable **3.7.3** provides agent-host-neutral guidance: native SharePoint
+> passages and structured text for supported SharePoint tasks, Copilot connector
+> routing, and source-based `retrieve` with local synthesis for other evidence.
+> Use `ask` only for requested Copilot/named-agent answers; use entity tools for
+> exact Microsoft 365 reads, writes and downloads. See the
+> [changelog](./plugins/workiq/CHANGELOG.md).
 
 **Install:** `/plugin install workiq@work-iq`
 **Source:** [`plugins/workiq/`](./plugins/workiq/)
@@ -95,13 +101,20 @@ copilot plugin uninstall workiq-productivity
 
 | Server | Tools |
 |--------|-------|
-| `workiq` (hosted) | `ask_work_iq`, `fetch_work_iq`, `fetch_blob_work_iq`, `get_schema_work_iq`, `search_paths_work_iq`, `create_entity_work_iq`, `update_entity_work_iq`, `delete_entity_work_iq`, `do_action_work_iq`, `call_function_work_iq`, `get_debug_link` |
+| `workiq` (hosted) | Discover exact names and schemas in the connected host catalog. Logical operations include available `retrieve`, `ask`, `list_agents`, entity tools, actions, functions and downloads. |
 
 ### Skills
 
 | Skill | Description |
 |-------|-------------|
-| [**workiq**](./plugins/workiq/skills/workiq/SKILL.md) | Guides usage of the full WorkIQ tool surface — `ask` for semantic questions plus entity tools for fast, structured M365 reads and writes |
+| [**workiq**](./plugins/workiq/skills/workiq/SKILL.md) | Load before tool use: progressive guidance, source-based retrieval and local synthesis, intentional delegation, exact operations and mutation safeguards |
+
+Use the chosen host's supported plugin/skill loader and MCP connector. Copilot,
+Claude and Codex manifests are bundled. MCP connection alone does not load skill
+instructions, and plugin installation does not enable tenant-gated retrieval.
+Missing required retrieval must be disclosed, never silently replaced by `ask`.
+See the [plugin guide](plugins/workiq/README.md) for Files CLI transfers, WIQD
+handoff, safety contracts and update instructions.
 
 ### Example prompts
 
@@ -112,50 +125,6 @@ copilot plugin uninstall workiq-productivity
 "Accept the 2pm meeting from Rob"
 "Send the draft email to the engineering distribution list"
 "Show me the channels in the DevX team"
-```
-
----
-
-## workiq-preview
-
-> **Preview build.** Agent-host-neutral guidance for retrieve-first context with explicit Grounding when available, intentional agent delegation via `ask`, and exact entity reads, writes, and downloads. The public `workiq` skill retains its existing policy.
-
-**Install:** `/plugin install workiq-preview@work-iq`
-**Source:** [`plugins/workiq-preview/`](./plugins/workiq-preview/)
-
-### Installation by host
-
-Use the selected host's plugin/skill loader and MCP connection mechanism. The
-preview package provides `.github/plugin/plugin.json`, `.claude-plugin/plugin.json`,
-and `.codex-plugin/plugin.json`; commands and authentication wrappers are
-host-specific. Connecting MCP tools alone does not load the skill instructions.
-Reinstall/reload changed skills and start a fresh session where the host requires it.
-
-The preview package is versioned independently of `workiq`. Its own version and
-description must agree across host manifests and both marketplace registries.
-Installing the plugin does not enable tenant-gated retrieval.
-
-### MCP Servers
-
-| Server | Tools |
-|--------|-------|
-| `workiq-preview` (hosted) | Discover actual names and schemas in the connected catalog. Logical operations include available `retrieve`, `ask`, `list_agents`, entity reads/writes, actions, functions, downloads, and path/schema discovery. |
-
-### Skills
-
-| Skill | Description |
-|-------|-------------|
-| [**workiq-preview**](./plugins/workiq-preview/skills/workiq-preview/SKILL.md) | Load before using WorkIQ tools. Retrieve context with explicit Grounding; delegate only intentionally; keep exact operations on entity tools. Missing retrieval requires disclosure and user-selected delegation, never automatic `ask` fallback. |
-
-### Example prompts
-
-```
-"What did John say about the proposal?"
-"List my unread emails from Sarah this week"
-"Create a calendar event Friday at 3pm with the design team"
-"Accept the 2pm meeting from Rob"
-"Send the draft email to the engineering distribution list"
-"Download the latest PowerPoint from my OneDrive 'Specs' folder"
 ```
 
 ---
@@ -172,7 +141,7 @@ Installing the plugin does not enable tenant-gated retrieval.
 | Skill | Description |
 |-------|-------------|
 | [**install-atk**](./plugins/microsoft-365-agents-toolkit/skills/install-atk/SKILL.md) | Install or update the M365 Agents Toolkit CLI and VS Code extension |
-| [**declarative-agent-developer**](./plugins/microsoft-365-agents-toolkit/skills/declarative-agent-developer/SKILL.md) | Scaffolding, JSON manifest authoring, capability configuration, deployment |
+| [**declarative-agent-developer**](./plugins/microsoft-365-agents-toolkit/skills/declarative-agent-developer/SKILL.md) | Entry point that delegates Declarative Agent requests to the WIQD plugin |
 | [**ui-widget-developer**](./plugins/microsoft-365-agents-toolkit/skills/ui-widget-developer/SKILL.md) | Build MCP servers with OpenAI Apps SDK widget rendering for Copilot Chat |
 | [**m365-agent-evaluator**](./plugins/microsoft-365-agents-toolkit/skills/m365-agent-evaluator/SKILL.md) | Generate, run, and analyze evaluation suites for M365 Copilot declarative agents |
 
@@ -181,7 +150,7 @@ Installing the plugin does not enable tenant-gated retrieval.
 ```
 "Scaffold a new declarative agent for HR FAQ"
 "Add web search to my agent"
-"Deploy my agent with ATK"
+"Deploy my declarative agent"
 "Create eval prompts for my agent"
 "Run my evals and explain the failures"
 "Improve my agent instructions based on the latest eval results"
@@ -228,12 +197,42 @@ Installing the plugin does not enable tenant-gated retrieval.
 
 ---
 
+## Installation by host
+
+### GitHub Copilot CLI
+
+Register the marketplace and install the stable plugin:
+
+```bash
+/plugin marketplace add microsoft/work-iq
+/plugin install workiq@work-iq
+```
+
+From a clone of this repository, `copilot plugin install ./plugins/workiq`
+also works. Restart the CLI session after installing or updating a plugin.
+For a Windows host that rejects local installation paths, see the plugin
+guide's [Windows session-local loading](plugins/workiq/README.md#windows-session-local-loading).
+
+### Claude Code
+
+Register the marketplace with `/plugin marketplace add microsoft/work-iq`, then
+install `workiq@work-iq`.
+
+### Other hosts
+
+`plugins/workiq` includes `.github/plugin/plugin.json`,
+`.claude-plugin/plugin.json` and `.codex-plugin/plugin.json`. Use the host's
+supported plugin or skill loader and its remote MCP connector. Connecting the
+MCP server alone does not load the skill instructions.
+
+---
+
 ## 🤝 Contributing a Plugin
 
 Want to add your own plugin? See [CONTRIBUTING.md](./CONTRIBUTING.md) for the full guide. The short version:
 
 1. Create your plugin under `plugins/{your-plugin}/`
 2. Add `.mcp.json`, `README.md`, and `skills/{name}/SKILL.md`
-3. Register it in [`.github/plugin/marketplace.json`](./.github/plugin/marketplace.json)
+3. Register it consistently in [`marketplace.json`](./marketplace.json) and [`.claude-plugin/marketplace.json`](./.claude-plugin/marketplace.json)
 4. Update this file (`PLUGINS.md`) with your plugin entry
 5. Submit a pull request
